@@ -21,9 +21,26 @@ SEV = {"critical": "#FB7185", "high": "#F5A524", "medium": "#2DD4E8", "low": "#4
 SEV_R = {"critical": 5.0, "high": 4.0, "medium": 3.2, "low": 2.6}
 MONO = "ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace"
 
-def get(url, timeout=90):
-    req = urllib.request.Request(url, headers={"User-Agent": "warheatmap-github-live/1.0"})
-    with urllib.request.urlopen(req, timeout=timeout) as r: return r.read()
+RETRY = {429, 500, 502, 503, 504}
+
+def get(url, timeout=90, tries=4):
+    # The feed occasionally answers 429 (rate limit) or a 5xx for a moment. One such reply used to fail
+    # the whole run and email Pete, although the next run 30 minutes later was fine. Retry briefly,
+    # honouring Retry-After (capped at 30 s), before giving up; a lasting outage still fails loudly.
+    import time, urllib.error
+    for n in range(1, tries + 1):
+        req = urllib.request.Request(url, headers={"User-Agent": "warheatmap-github-live/1.0"})
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r: return r.read()
+        except urllib.error.HTTPError as e:
+            if e.code not in RETRY or n == tries: raise
+            ra = e.headers.get("Retry-After", "") if e.headers else ""
+            wait = min(int(ra), 30) if ra.strip().isdigit() else 5 * 2 ** (n - 1)
+        except urllib.error.URLError:
+            if n == tries: raise
+            wait = 5 * 2 ** (n - 1)
+        print(f"feed busy, retry {n}/{tries - 1} in {wait}s", file=sys.stderr)
+        time.sleep(wait)
 
 def when(e):
     # A few feed rows carry no zone suffix. The rest of the feed is UTC ("Z"), so a zoneless value is
