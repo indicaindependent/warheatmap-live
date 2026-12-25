@@ -10,7 +10,18 @@ import json, os, re, shutil, sys, urllib.request, datetime as dt
 from xml.sax.saxutils import escape
 
 APP = "69a98e80dfb929a404aaf775"
-FEED = f"https://warheatmap.app/api/apps/{APP}/entities/Event?limit=500&sort=-event_date&verified=true&marked_for_deletion=false"
+# 2026-12-25: warheatmap.app closed anonymous reads of the Event table (owner decision, option C).
+# The public map feed is eventsLite (compact keys), served via the feed cache. Same source the live map draws.
+FEED = "https://feed.warheatmap.app/functions/eventsLite"
+SEVMAP = {"c": "critical", "h": "high", "m": "medium", "l": "low"}
+
+def lite(r):
+    # Map eventsLite compact keys to the fields this card reads. x != 0 marks rows the site hides
+    # (excluded/merged); drop them, fail-closed.
+    return {"id": r.get("i"), "lat": r.get("la"), "lng": r.get("lo"), "severity": SEVMAP.get(r.get("s"), ""),
+            "category": r.get("c"), "event_date": r.get("d"), "country": r.get("n"), "conflict_name": r.get("cf"),
+            "title": r.get("ti"), "verified": r.get("v") is True and r.get("x", 1) == 0,
+            "source_name": r.get("sn"), "sources": r.get("sc") or [], "marked_for_deletion": r.get("x", 1) != 0}
 SITEMAP = "https://warheatmap.app/functions/sitemap"
 EVENT_URL = "https://warheatmap.app/e/"  # canonical event page since 2026-10-03
 HERE = os.path.dirname(os.path.abspath(__file__)); OUT = os.path.join(HERE, "..", "_site")
@@ -72,8 +83,9 @@ def main():
     # The site merges duplicates (losers carry marked_for_deletion) and unverifies source-less rows.
     # The query filters both server-side; this re-checks them so a dropped query parameter cannot
     # quietly bring the duplicates back.
-    events = [e for e in json.loads(get(FEED)) if when(e) and e.get("verified") is True
-              and not e.get("marked_for_deletion") and not e.get("is_sample")]
+    rows = sorted((lite(r) for r in json.loads(get(FEED)) if isinstance(r, dict)), key=lambda e: str(e.get("event_date") or ""), reverse=True)
+    events = [e for e in rows if when(e) and e.get("verified") is True
+              and not e.get("marked_for_deletion") and not e.get("is_sample")][:500]  # old query: limit=500 newest verified
     if len(events) < 10: sys.exit(f"feed returned {len(events)} events; refusing to publish a near-empty card")
     # The sitemap is an index since 2026-10-03: follow its events-YYYY-MM children and count event
     # URLs. Any child failing to load voids the figure rather than publishing an undercount.
