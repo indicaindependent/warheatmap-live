@@ -67,7 +67,7 @@ td.t{width:50%}.talk{background:var(--card);border:1px solid var(--border);borde
 </main>
 <script>
 "use strict";
-const FEED="https://warheatmap.app/api/apps/69a98e80dfb929a404aaf775/entities/Event?limit=500&sort=-event_date&verified=true&marked_for_deletion=false";
+const FEED="events.json";  // built every ~30 min by build_live.py from the public eventsLite feed (Event table closed to anonymous reads 2026-12-25)
 const PAGE="https://warheatmap.app/e/";
 const SEV=["critical","high","medium","low"], R={critical:6,high:5,medium:4,low:3.3};
 const W=1000,H=420,L0=84,L1=-56,NS="http://www.w3.org/2000/svg";
@@ -120,7 +120,7 @@ $("cat").addEventListener("change",e=>{cat=e.target.value;render();});
   try{const r=await fetch(FEED,{credentials:"omit",referrerPolicy:"no-referrer"});if(!r.ok)throw new Error("HTTP "+r.status);
     all=(await r.json()).filter(e=>isFinite(ts(e))&&e.verified===true&&!e.marked_for_deletion&&!e.is_sample);
     for(const c of [...new Set(all.map(e=>e.category).filter(Boolean))].sort()){const o=document.createElement("option");o.value=c;o.textContent=c.replace(/_/g," ");$("cat").appendChild(o);}
-    $("status").textContent=`Live from warheatmap.app, read ${new Date().toISOString().slice(0,16).replace("T"," ")} UTC. Newest event: ${new Date(ts(all[0])).toISOString().slice(0,16).replace("T"," ")} UTC. Reload for the latest.`;
+    $("status").textContent=`Live from warheatmap.app, refreshed about every 30 minutes. Newest event: ${new Date(ts(all[0])).toISOString().slice(0,16).replace("T"," ")} UTC. Reload for the latest.`;
     render();
   }catch(err){$("status").textContent="Could not reach warheatmap.app just now ("+err.message+"). The full map is at warheatmap.app.";}})();
 </script>

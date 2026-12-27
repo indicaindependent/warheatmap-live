@@ -236,6 +236,9 @@ def main():
     # ---------------- mini app bundle ----------------
     shutil.copy(os.path.join(HERE, "index.html"), os.path.join(OUT, "index.html"))
     shutil.copy(os.path.join(HERE, "land.json"), os.path.join(OUT, "land.json"))
+    # The mini map reads this same-origin copy: the Event table is closed to anonymous reads and eventsLite
+    # only allows warheatmap.app in CORS, so the browser cannot fetch either directly.
+    json.dump(events, open(os.path.join(OUT, "events.json"), "w"), separators=(",", ":"))
     json.dump({"read_utc": now.isoformat(), "events_24h": len(d24), "events_7d": len(d7), "countries_7d": len(countries7),
                "indexed_event_pages": indexed, "severity_7d": sev7}, open(os.path.join(OUT, "status.json"), "w"), indent=1)
     print(f"ok {stamp}: 24h={len(d24)} 7d={len(d7)} countries={len(countries7)} indexed={indexed} sev7={sev7}")
